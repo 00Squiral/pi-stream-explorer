@@ -1,0 +1,15 @@
+{
+  "name": "pi-pixel-pattern-explorer",
+  "version": "2.3.0",
+  "description": "IP-tracked Pi engine with live speed curve graph, digits/letters/pixel views, and 6x6 visual pattern matcher",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
