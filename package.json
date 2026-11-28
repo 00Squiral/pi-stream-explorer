@@ -1,0 +1,15 @@
+{
+  "name": "pi-render-explorer",
+  "version": "1.0.0",
+  "description": "IP-tracked streaming Pi calculator with pattern search and 6x6 canvas visualizer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
