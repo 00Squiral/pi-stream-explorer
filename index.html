@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pi Pixel & Pattern Explorer</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131924;
+      --border: #263042;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 20px;
+      background: var(--bg); color: var(--text);
+      display: flex; justify-content: center;
+    }
+    .container { width: 100%; max-width: 1050px; display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px;
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .badge {
+      background: #1e293b; border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; color: #93c5fd;
+    }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px; margin: 14px 0;
+    }
+    .stat-box {
+      background: #0b0f17; border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 1.5rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      padding: 9px 16px; border-radius: 8px; border: none;
+      font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: 0.15s;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-start { background: var(--green); color: #052e16; }
+    .btn-stop { background: var(--red); color: #fff; }
+    .btn-secondary { background: #263042; color: var(--text); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-tab { background: #1e293b; color: var(--muted); border: 1px solid var(--border); }
+    .btn-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .workspace { display: none; flex-direction: column; gap: 18px; }
+    .workspace.visible { display: flex; }
+
+    .mode-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px;
+    }
+    .tab-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Virtualized Scrollable Explorer Viewport */
+    .viewport-wrapper {
+      position: relative;
+      height: 460px;
+      overflow-y: auto;
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .scroll-spacer {
+      position: relative;
+      width: 100%;
+    }
+    .sticky-stage {
+      position: sticky;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 460px;
+      overflow: hidden;
+    }
+
+    /* Digits View Styling */
+    #digitsStage {
+      padding: 16px;
+      font-family: 'Courier New', monospace;
+      font-size: 16px;
+      line-height: 26px;
+      letter-spacing: 3px;
+      color: #cbd5e1;
+      user-select: text;
+    }
+    .digit-row { white-space: nowrap; height: 26px; }
+    .digit-idx {
+      display: inline-block; width: 95px; color: #475569;
+      font-size: 12px; letter-spacing: 0; user-select: none;
+    }
+    .match-hl {
+      background: #facc15; color: #000; font-weight: 700;
+      border-radius: 3px; padding: 1px 0;
+    }
+
+    /* Pixel Canvas Styling */
+    #pixelCanvas {
+      display: block;
+      margin: 0 auto;
+      image-rendering: pixelated;
+    }
+
+    /* Search & 6x6 Drawer Layout */
+    .search-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    input[type="text"], select {
+      background: #0b0f17; border: 1px solid var(--border); color: var(--text);
+      padding: 9px 12px; border-radius: 8px; font-size: 0.92rem;
+    }
+    input[type="text"] { flex: 1; min-width: 180px; }
+
+    .drawer-grid-layout {
+      display: grid; grid-template-columns: 260px 1fr; gap: 22px; align-items: start;
+      margin-top: 14px;
+    }
+    @media (max-width: 720px) { .drawer-grid-layout { grid-template-columns: 1fr; } }
+
+    .pad-6x6 {
+      display: grid;
+      grid-template-columns: repeat(6, 40px);
+      grid-template-rows: repeat(6, 40px);
+      gap: 2px;
+      background: #263042;
+      padding: 4px;
+      border-radius: 8px;
+      width: fit-content;
+      user-select: none;
+    }
+    .pad-cell {
+      width: 40px; height: 40px;
+      background: #0b0f17;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      border-radius: 3px;
+    }
+    .pad-cell.wildcard {
+      background-image: radial-gradient(#334155 1px, transparent 1px);
+      background-size: 6px 6px;
+      color: #475569;
+    }
+
+    .palette-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .swatch-btn {
+      width: 34px; height: 34px; border-radius: 6px; border: 2px solid transparent;
+      font-weight: 700; font-size: 13px; cursor: pointer; padding: 0;
+    }
+    .swatch-btn.selected { border-color: #facc15; transform: scale(1.08); }
+
+    .match-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 110px; overflow-y: auto; }
+    .chip {
+      background: #1e293b; border: 1px solid var(--border); color: #93c5fd;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; cursor: pointer;
+    }
+    .chip:hover { background: var(--accent); color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Engine Status Card -->
+    <div class="card">
+      <div class="header">
+        <h2 style="margin:0;">π Compute & Pixel Engine</h2>
+        <span class="badge" id="ipBadge">Device IP: Detecting...</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Status</div>
+          <div class="stat-val" id="statusText">IDLE</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Calculated Digits</div>
+          <div class="stat-val" id="digitCount">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Runtime</div>
+          <div class="stat-val" id="elapsedText">0s</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn-start" id="startBtn" onclick="startCalc()">▶ Calculate</button>
+        <button class="btn-stop" id="stopBtn" onclick="stopCalc()" disabled>■ Stop & Explore</button>
+        <button class="btn-secondary" onclick="resetCalc()">↺ Reset</button>
+      </div>
+    </div>
+
+    <!-- Main Exploration & Pattern Matching Workspace (Unlocks on Stop) -->
+    <div class="workspace" id="workspace">
+      <!-- Full-Scale Scrollable Viewer -->
+      <div class="card">
+        <div class="mode-bar">
+          <div class="tab-group">
+            <button class="btn-tab active" id="tabDigits" onclick="switchView('digits')">123 Digits View</button>
+            <button class="btn-tab" id="tabColor" onclick="switchView('color')">🎨 Color Pixels</button>
+            <button class="btn-tab" id="tabBw" onclick="switchView('bw')">⬛⬜ B&W Pixels</button>
+          </div>
+
+          <div style="display:flex; gap:8px; align-items:center;" id="pixelControls" hidden>
+            <label style="font-size:0.85rem; color:var(--muted);">Pixel Size:</label>
+            <select id="pixelScaleSelect" onchange="updatePixelGeometry()">
+              <option value="4">4px</option>
+              <option value="8" selected>8px</option>
+              <option value="12">12px</option>
+            </select>
+            <label style="font-size:0.85rem; color:var(--muted);">Grid Width:</label>
+            <select id="gridColsSelect" onchange="updatePixelGeometry()">
+              <option value="32">32 cols</option>
+              <option value="64" selected>64 cols</option>
+              <option value="100">100 cols</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Digits Search Bar (Shown only in Digits Mode) -->
+        <div id="digitSearchPanel">
+          <div class="search-bar">
+            <input type="text" id="digitSearchInput" placeholder="Find numbers in π (e.g., 123, 0708, 99999)" />
+            <button class="btn-accent" onclick="searchDigits()">Find Number</button>
+          </div>
+          <div id="digitSearchStatus" style="font-size:0.88rem; color:var(--muted); margin-top:8px;"></div>
+          <div class="match-chips" id="digitMatchChips"></div>
+        </div>
+
+        <!-- Scrollable Container Scaled to ALL Calculated Digits -->
+        <div style="margin-top:14px; display:flex; justify-content:space-between; font-size:0.8rem; color:var(--muted);">
+          <span id="viewportRangeLabel">Showing positions 1 – 0</span>
+          <span>Scroll bar spans 100% of calculated π</span>
+        </div>
+
+        <div class="viewport-wrapper" id="viewportWrapper" onscroll="onViewportScroll()">
+          <div class="scroll-spacer" id="scrollSpacer">
+            <div class="sticky-stage" id="stickyStage">
+              <div id="digitsStage"></div>
+              <canvas id="pixelCanvas" hidden></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6x6 Visual Pattern Drawer & Scanner (Shown in Color & B&W Pixel Modes) -->
+      <div class="card" id="patternDrawerCard" hidden>
+        <div class="header">
+          <h3 style="margin:0;">🖌️ 6×6 Visual Pattern Finder (<span id="drawerModeTitle">Color Mode</span>)</h3>
+          <button class="btn-secondary" onclick="clearPad()">Clear 6×6 Grid</button>
+        </div>
+        <p style="color:var(--muted); font-size:0.88rem; margin:6px 0 12px;">
+          Select a brush below and click/drag on the 6×6 grid to draw a pattern. Leave cells blank (dotted) as wildcards that match any pixel.
+        </p>
+
+        <div class="drawer-grid-layout">
+          <div>
+            <div class="pad-6x6" id="pad6x6" onmouseleave="isPainting=false"></div>
+          </div>
+
+          <div>
+            <div style="font-size:0.85rem; color:var(--muted);">Select Brush:</div>
+            <div class="palette-row" id="brushPalette"></div>
+
+            <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn-accent" onclick="scan6x6Pattern()">🔍 Find Pattern in Pixel Map</button>
+            </div>
+
+            <div id="patternSearchStatus" style="font-size:0.88rem; color:var(--muted); margin-top:10px;"></div>
+            <div class="match-chips" id="patternMatchChips"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DIGIT_COLORS = [
+      '#1e293b', // 0 - Dark Slate
+      '#ef4444', // 1 - Red
+      '#f97316', // 2 - Orange
+      '#eab308', // 3 - Yellow
+      '#22c55e', // 4 - Green
+      '#06b6d4', // 5 - Cyan
+      '#3b82f6', // 6 - Blue
+      '#8b5cf6', // 7 - Violet
+      '#ec4899', // 8 - Pink
+      '#f8fafc'  // 9 - White
+    ];
+
+    let totalDigits = 0;
+    let viewMode = 'digits'; // 'digits' | 'color' | 'bw'
+    let pollTimer = null;
+
+    // Chunk cache for smooth scrolling across millions of digits
+    const CHUNK_SIZE = 50000;
+    const chunkCache = new Map();
+    const pendingChunks = new Set();
+
+    // Geometry constants
+    const VIEWPORT_HEIGHT = 460;
+    const DIGIT_ROW_HEIGHT = 26;
+    const DIGITS_PER_ROW = 50;
+
+    let pixelScale = 8;
+    let gridCols = 64;
+
+    // Highlight state
+    let activeDigitHighlight = null; // { index, length }
+    let activePatternHighlight = null; // { row, col }
+
+    // 6x6 Pad state (36 cells: null = wildcard, 0-9 for color, 0/1 for bw)
+    let padState = Array(36).fill(null);
+    let selectedBrush = 1; // null = eraser/wildcard
+    let isPainting = false;
+
+    async function fetchStatus() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+
+      document.getElementById('ipBadge').textContent = `Device IP: ${data.ip}`;
+      document.getElementById('statusText').textContent = data.status.toUpperCase();
+      document.getElementById('digitCount').textContent = data.count.toLocaleString();
+      document.getElementById('elapsedText').textContent = `${data.elapsedSeconds}s`;
+
+      const countChanged = totalDigits !== data.count;
+      totalDigits = data.count;
+
+      const isRunning = data.status === 'running';
+      document.getElementById('startBtn').disabled = isRunning;
+      document.getElementById('stopBtn').disabled = !isRunning;
+
+      const workspace = document.getElementById('workspace');
+      if (!isRunning && totalDigits > 0) {
+        if (!workspace.classList.contains('visible') || countChanged) {
+          workspace.classList.add('visible');
+          chunkCache.clear();
+          updateScrollSpacer();
+          renderViewport();
+        }
+      } else {
+        workspace.classList.remove('visible');
+      }
+    }
+
+    async function startCalc() {
+      await fetch('/api/start', { method: 'POST' });
+      fetchStatus();
+      if (!pollTimer) pollTimer = setInterval(fetchStatus, 1000);
+    }
+
+    async function stopCalc() {
+      await fetch('/api/stop', { method: 'POST' });
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      await fetchStatus();
+    }
+
+    async function resetCalc() {
+      await fetch('/api/reset', { method: 'POST' });
+      chunkCache.clear();
+      activeDigitHighlight = null;
+      activePatternHighlight = null;
+      fetchStatus();
+    }
+
+    function switchView(mode) {
+      viewMode = mode;
+      document.getElementById('tabDigits').classList.toggle('active', mode === 'digits');
+      document.getElementById('tabColor').classList.toggle('active', mode === 'color');
+      document.getElementById('tabBw').classList.toggle('active', mode === 'bw');
+
+      const isPixel = mode !== 'digits';
+      document.getElementById('pixelControls').hidden = !isPixel;
+      document.getElementById('digitSearchPanel').hidden = isPixel;
+      document.getElementById('patternDrawerCard').hidden = !isPixel;
+
+      document.getElementById('digitsStage').hidden = isPixel;
+      document.getElementById('pixelCanvas').hidden = !isPixel;
+
+      if (isPixel) {
+        document.getElementById('drawerModeTitle').textContent =
+          mode === 'color' ? 'Color Pixels (0–9)' : 'B&W Pixels (Even/Odd)';
+        clearPad();
+        buildBrushPalette();
+        updatePixelGeometry();
+      } else {
+        updateScrollSpacer();
+        renderViewport();
+      }
+    }
+
+    function updatePixelGeometry() {
+      pixelScale = parseInt(document.getElementById('pixelScaleSelect').value, 10);
+      gridCols = parseInt(document.getElementById('gridColsSelect').value, 10);
+      activePatternHighlight = null;
+      updateScrollSpacer();
+      renderViewport();
+    }
+
+    function updateScrollSpacer() {
+      const spacer = document.getElementById('scrollSpacer');
+      if (viewMode === 'digits') {
+        const totalRows = Math.ceil(totalDigits / DIGITS_PER_ROW);
+        spacer.style.height = `${Math.max(VIEWPORT_HEIGHT, totalRows * DIGIT_ROW_HEIGHT)}px`;
+      } else {
+        const totalRows = Math.ceil(totalDigits / gridCols);
+        spacer.style.height = `${Math.max(VIEWPORT_HEIGHT, totalRows * pixelScale)}px`;
+      }
+    }
+
+    async function ensureRangeLoaded(startIdx, endIdx) {
+      const firstChunk = Math.floor(startIdx / CHUNK_SIZE);
+      const lastChunk = Math.floor(Math.min(totalDigits - 1, endIdx) / CHUNK_SIZE);
+      let fetchedAny = false;
+
+      for (let c = firstChunk; c <= lastChunk; c++) {
+        if (!chunkCache.has(c) && !pendingChunks.has(c)) {
+          pendingChunks.add(c);
+          const chunkStart = c * CHUNK_SIZE;
+          fetch(`/api/chunk?start=${chunkStart}&length=${CHUNK_SIZE}`)
+            .then(r => r.json())
+            .then(res => {
+              chunkCache.set(c, res.data);
+              pendingChunks.delete(c);
+              renderViewport();
+            })
+            .catch(() => pendingChunks.delete(c));
+          fetchedAny = true;
+        }
+      }
+      return !fetchedAny;
+    }
+
+    function getDigitAt(idx) {
+      if (idx < 0 || idx >= totalDigits) return null;
+      const c = Math.floor(idx / CHUNK_SIZE);
+      const chunk = chunkCache.get(c);
+      if (!chunk) return null;
+      return chunk[idx - c * CHUNK_SIZE];
+    }
+
+    function onViewportScroll() {
+      renderViewport();
+    }
+
+    function renderViewport() {
+      if (totalDigits === 0) return;
+      const wrapper = document.getElementById('viewportWrapper');
+      const scrollTop = wrapper.scrollTop;
+
+      if (viewMode === 'digits') {
+        const firstRow = Math.floor(scrollTop / DIGIT_ROW_HEIGHT);
+        const visibleRows = Math.ceil(VIEWPORT_HEIGHT / DIGIT_ROW_HEIGHT) + 1;
+        const startIdx = firstRow * DIGITS_PER_ROW;
+        const endIdx = Math.min(totalDigits, (firstRow + visibleRows) * DIGITS_PER_ROW);
+
+        document.getElementById('viewportRangeLabel').textContent =
+          `Showing decimal digits ${(startIdx + 1).toLocaleString()} – ${endIdx.toLocaleString()} of ${totalDigits.toLocaleString()}`;
+
+        ensureRangeLoaded(startIdx, endIdx);
+
+        const stage = document.getElementById('digitsStage');
+        let html = '';
+        for (let r = firstRow; r < firstRow + visibleRows; r++) {
+          const rowStart = r * DIGITS_PER_ROW;
+          if (rowStart >= totalDigits) break;
+
+          let rowChars = '';
+          for (let i = 0; i < DIGITS_PER_ROW; i++) {
+            const idx = rowStart + i;
+            if (idx >= totalDigits) break;
+            const ch = getDigitAt(idx) || '·';
+
+            if (
+              activeDigitHighlight &&
+              idx >= activeDigitHighlight.index &&
+              idx < activeDigitHighlight.index + activeDigitHighlight.length
+            ) {
+              rowChars += `<span class="match-hl">${ch}</span>`;
+            } else {
+              rowChars += ch;
+            }
+          }
+          html += `<div class="digit-row"><span class="digit-idx">#${(rowStart + 1).toLocaleString()}</span>${rowChars}</div>`;
+        }
+        stage.innerHTML = html;
+      } else {
+        // Pixel Canvas Rendering
+        const canvas = document.getElementById('pixelCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWidth = gridCols * pixelScale;
+        canvas.width = canvasWidth;
+        canvas.height = VIEWPORT_HEIGHT;
+
+        const firstRow = Math.floor(scrollTop / pixelScale);
+        const visibleRows = Math.ceil(VIEWPORT_HEIGHT / pixelScale) + 1;
+        const startIdx = firstRow * gridCols;
+        const endIdx = Math.min(totalDigits, (firstRow + visibleRows) * gridCols);
+
+        document.getElementById('viewportRangeLabel').textContent =
+          `Showing pixels ${(startIdx + 1).toLocaleString()} – ${endIdx.toLocaleString()} (Row ${firstRow + 1})`;
+
+        ensureRangeLoaded(startIdx, endIdx);
+
+        ctx.fillStyle = '#070a10';
+        ctx.fillRect(0, 0, canvasWidth, VIEWPORT_HEIGHT);
+
+        for (let r = 0; r < visibleRows; r++) {
+          const absRow = firstRow + r;
+          const rowStart = absRow * gridCols;
+          if (rowStart >= totalDigits) break;
+
+          for (let c = 0; c < gridCols; c++) {
+            const idx = rowStart + c;
+            if (idx >= totalDigits) break;
+            const ch = getDigitAt(idx);
+            if (!ch) continue;
+
+            const d = ch.charCodeAt(0) - 48;
+            if (viewMode === 'color') {
+              ctx.fillStyle = DIGIT_COLORS[d];
+            } else {
+              ctx.fillStyle = d % 2 === 1 ? '#f8fafc' : '#0f172a';
+            }
+            ctx.fillRect(c * pixelScale, r * pixelScale, pixelScale, pixelScale);
+          }
+        }
+
+        // Draw 6x6 yellow bounding box if a visual pattern match is active
+        if (activePatternHighlight) {
+          const boxY = (activePatternHighlight.row - firstRow) * pixelScale;
+          const boxX = activePatternHighlight.col * pixelScale;
+          const boxSize = 6 * pixelScale;
+
+          if (boxY + boxSize >= 0 && boxY <= VIEWPORT_HEIGHT) {
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(boxX + 1, boxY + 1, boxSize - 2, boxSize - 2);
+          }
+        }
+      }
+    }
+
+    // --- Digits Substring Search ---
+    async function searchDigits() {
+      const q = document.getElementById('digitSearchInput').value.trim();
+      const status = document.getElementById('digitSearchStatus');
+      const chips = document.getElementById('digitMatchChips');
+      if (!q) return;
+
+      const res = await fetch(`/api/search-digits?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (data.error) {
+        status.textContent = data.error;
+        return;
+      }
+
+      if (data.totalMatches === 0) {
+        status.textContent = `No matches for "${data.query}" in ${totalDigits.toLocaleString()} digits.`;
+        chips.innerHTML = '';
+        return;
+      }
+
+      status.textContent = `Found ${data.totalMatches.toLocaleString()} occurrence(s) of "${data.query}". Click a position to jump:`;
+      chips.innerHTML = data.matches
+        .slice(0, 60)
+        .map(idx => `<span class="chip" onclick="jumpToDigit(${idx}, ${data.query.length})">#${(idx + 1).toLocaleString()}</span>`)
+        .join('');
+
+      jumpToDigit(data.matches[0], data.query.length);
+    }
+
+    function jumpToDigit(index, length) {
+      activeDigitHighlight = { index, length };
+      const targetRow = Math.floor(index / DIGITS_PER_ROW);
+      const wrapper = document.getElementById('viewportWrapper');
+      wrapper.scrollTop = Math.max(0, (targetRow - 4) * DIGIT_ROW_HEIGHT);
+      renderViewport();
+    }
+
+    // --- Interactive 6x6 Pattern Drawer ---
+    function initPad() {
+      const pad = document.getElementById('pad6x6');
+      pad.innerHTML = '';
+      for (let i = 0; i < 36; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'pad-cell wildcard';
+        cell.dataset.index = i;
+        cell.onmousedown = () => {
+          isPainting = true;
+          paintCell(i);
+        };
+        cell.onmouseenter = () => {
+          if (isPainting) paintCell(i);
+        };
+        pad.appendChild(cell);
+      }
+      window.addEventListener('mouseup', () => { isPainting = false; });
+    }
+
+    function paintCell(idx) {
+      padState[idx] = selectedBrush;
+      refreshPadVisuals();
+    }
+
+    function clearPad() {
+      padState.fill(null);
+      activePatternHighlight = null;
+      document.getElementById('patternSearchStatus').textContent = '';
+      document.getElementById('patternMatchChips').innerHTML = '';
+      refreshPadVisuals();
+      if (viewMode !== 'digits') renderViewport();
+    }
+
+    function refreshPadVisuals() {
+      const cells = document.getElementById('pad6x6').children;
+      for (let i = 0; i < 36; i++) {
+        const val = padState[i];
+        const el = cells[i];
+        if (val === null) {
+          el.className = 'pad-cell wildcard';
+          el.style.backgroundColor = '';
+          el.style.color = '';
+          el.textContent = '';
+        } else if (viewMode === 'bw') {
+          el.className = 'pad-cell';
+          el.style.backgroundColor = val === 1 ? '#f8fafc' : '#0f172a';
+          el.style.color = val === 1 ? '#000' : '#fff';
+          el.textContent = val === 1 ? 'W' : 'B';
+        } else {
+          el.className = 'pad-cell';
+          el.style.backgroundColor = DIGIT_COLORS[val];
+          el.style.color = [3, 4, 5, 9].includes(val) ? '#000' : '#fff';
+          el.textContent = val;
+        }
+      }
+    }
+
+    function buildBrushPalette() {
+      const palette = document.getElementById('brushPalette');
+      palette.innerHTML = '';
+
+      // Wildcard / Eraser button
+      const eraseBtn = document.createElement('button');
+      eraseBtn.className = 'swatch-btn';
+      eraseBtn.style.background = '#1e293b';
+      eraseBtn.style.color = '#94a3b8';
+      eraseBtn.style.width = '74px';
+      eraseBtn.textContent = 'Blank';
+      eraseBtn.onclick = () => selectBrush(null, eraseBtn);
+      palette.appendChild(eraseBtn);
+
+      if (viewMode === 'bw') {
+        const blackBtn = document.createElement('button');
+        blackBtn.className = 'swatch-btn selected';
+        blackBtn.style.background = '#0f172a';
+        blackBtn.style.color = '#fff';
+        blackBtn.style.width = '74px';
+        blackBtn.textContent = 'Black';
+        blackBtn.onclick = () => selectBrush(0, blackBtn);
+        palette.appendChild(blackBtn);
+
+        const whiteBtn = document.createElement('button');
+        whiteBtn.className = 'swatch-btn';
+        whiteBtn.style.background = '#f8fafc';
+        whiteBtn.style.color = '#000';
+        whiteBtn.style.width = '74px';
+        whiteBtn.textContent = 'White';
+        whiteBtn.onclick = () => selectBrush(1, whiteBtn);
+        palette.appendChild(whiteBtn);
+
+        selectedBrush = 0;
+      } else {
+        DIGIT_COLORS.forEach((col, d) => {
+          const btn = document.createElement('button');
+          btn.className = 'swatch-btn' + (d === 1 ? ' selected' : '');
+          btn.style.background = col;
+          btn.style.color = [3, 4, 5, 9].includes(d) ? '#000' : '#fff';
+          btn.textContent = d;
+          btn.onclick = () => selectBrush(d, btn);
+          palette.appendChild(btn);
+        });
+        selectedBrush = 1;
+      }
+    }
+
+    function selectBrush(val, btnEl) {
+      selectedBrush = val;
+      document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('selected'));
+      btnEl.classList.add('selected');
+    }
+
+    async function scan6x6Pattern() {
+      const status = document.getElementById('patternSearchStatus');
+      const chips = document.getElementById('patternMatchChips');
+      status.textContent = 'Scanning 2D pixel matrix...';
+
+      const res = await fetch('/api/search-pattern', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          grid: padState,
+          mode: viewMode,
+          cols: gridCols
+        })
+      });
+      const data = await res.json();
+
+      if (data.error) {
+        status.textContent = data.error;
+        return;
+      }
+
+      if (data.totalMatches === 0) {
+        status.textContent = data.message || 'Pattern not found in the current pixel layout. Try fewer filled cells or a different grid width.';
+        chips.innerHTML = '';
+        activePatternHighlight = null;
+        renderViewport();
+        return;
+      }
+
+      status.textContent = `Found ${data.totalMatches}${data.capped ? '+' : ''} visual match(es)! Highlighted in yellow on the pixel map:`;
+      chips.innerHTML = data.matches
+        .map(m => `<span class="chip" onclick="jumpToPixelMatch(${m.row}, ${m.col})">Row ${m.row + 1}, Col ${m.col + 1}</span>`)
+        .join('');
+
+      jumpToPixelMatch(data.matches[0].row, data.matches[0].col);
+    }
+
+    function jumpToPixelMatch(row, col) {
+      activePatternHighlight = { row, col };
+      const wrapper = document.getElementById('viewportWrapper');
+      wrapper.scrollTop = Math.max(0, (row - 6) * pixelScale);
+      renderViewport();
+    }
+
+    // Boot
+    initPad();
+    fetchStatus().then(() => {
+      if (document.getElementById('statusText').textContent === 'RUNNING') {
+        pollTimer = setInterval(fetchStatus, 1000);
+      }
+    });
+  </script>
+</body>
+</html>
