@@ -1,0 +1,15 @@
+{
+  "name": "pi-pixel-pattern-explorer",
+  "version": "3.1.0",
+  "description": "Single-pass target-count Chudnovsky Binary-Splitting Pi Engine with hybrid browser/server compute, spiral & walk visualizers, frequency & bigram heatmaps, letter/digit/pixel explorers, and 6x6 pattern matcher",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
