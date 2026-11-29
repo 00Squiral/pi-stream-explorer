@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>π Single-Pass Chudnovsky & Visual Explorer</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131924;
+      --border: #263042;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --green: #22c55e;
+      --red: #ef4444;
+      --gold: #facc15;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+    @media (min-width: 640px) {
+      body { padding: 20px; }
+    }
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    @media (min-width: 640px) {
+      .card { padding: 18px; }
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badges-right {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .badge {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      color: #93c5fd;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .badge.algo-badge {
+      color: #c084fc;
+      border-color: rgba(192, 132, 252, 0.35);
+    }
+    .badge.mode-local {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.35);
+    }
+    .badge.mode-server {
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
+    /* Target Digits Selector Bar */
+    .target-config-box {
+      margin-top: 12px;
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .target-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .preset-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .preset-btn {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .preset-btn.active-preset {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      margin-top: 10px;
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b82f6, #22c55e);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    @media (min-width: 640px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
+    }
+    .stat-box {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .stat-val { font-size: 1.15rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    @media (min-width: 640px) {
+      .stat-val { font-size: 1.45rem; }
+    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .controls button { flex: 1 1 auto; min-width: 95px; }
+
+    /* Speed Curve Graph Box */
+    .graph-box {
+      margin-top: 14px;
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .graph-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    #speedGraphCanvas {
+      width: 100%;
+      height: 140px;
+      display: block;
+    }
+
+    button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.86rem;
+      transition: opacity 0.15s, transform 0.1s;
+      touch-action: manipulation;
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-start { background: var(--green); color: #052e16; }
+    .btn-stop { background: var(--red); color: #fff; }
+    .btn-secondary { background: #263042; color: var(--text); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-tab {
+      background: #1e293b;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      flex: 1 1 auto;
+      text-align: center;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+    .btn-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .workspace { display: none; flex-direction: column; gap: 14px; }
+    .workspace.visible { display: flex; }
+
+    .mode-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .tab-group { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+
+    .sub-controls-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Virtualized Scrollable Explorer Viewport */
+    .viewport-wrapper {
+      position: relative;
+      height: 380px;
+      overflow: auto;
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+    @media (min-width: 640px) {
+      .viewport-wrapper { height: 460px; }
+    }
+    .scroll-spacer { position: relative; }
+    .sticky-stage {
+      position: sticky;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 380px;
+      overflow: hidden;
+    }
+    @media (min-width: 640px) {
+      .sticky-stage { height: 460px; }
+    }
+
+    /* Digits & Letters View Styling */
+    #textStage {
+      padding: 10px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 24px;
+      letter-spacing: 1.5px;
+      color: #cbd5e1;
+      user-select: text;
+    }
+    @media (min-width: 640px) {
+      #textStage {
+        padding: 16px;
+        font-size: 16px;
+        line-height: 26px;
+        letter-spacing: 3px;
+      }
+    }
+    .text-row { white-space: nowrap; height: 24px; }
+    @media (min-width: 640px) {
+      .text-row { height: 26px; }
+    }
+    .row-idx {
+      display: inline-block;
+      width: 68px;
+      color: #475569;
+      font-size: 11px;
+      letter-spacing: 0;
+      user-select: none;
+    }
+    @media (min-width: 640px) {
+      .row-idx { width: 95px; font-size: 12px; }
+    }
+    .match-hl {
+      background: var(--gold);
+      color: #000;
+      font-weight: 800;
+      border-radius: 3px;
+      padding: 1px 0;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.75);
+    }
+
+    /* Pixel & Special Visualization Canvases */
+    #pixelCanvas, #specialCanvas {
+      display: block;
+      margin: 0 auto;
+      image-rendering: pixelated;
+    }
+    #specialCanvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: auto;
+    }
+
+    .utility-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      align-items: center;
+    }
+    .search-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    input[type="text"], input[type="number"], select {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    input[type="text"] { flex: 1; min-width: 140px; }
+    input[type="number"] { width: 145px; }
+
+    /* Analytics Grid */
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-top: 10px;
+    }
+    @media (min-width: 780px) {
+      .analytics-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .sub-panel {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .freq-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .freq-digit {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .freq-track {
+      flex: 1;
+      height: 12px;
+      background: #1e293b;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .freq-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.25s ease;
+    }
+    .freq-meta {
+      width: 108px;
+      text-align: right;
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    .bigram-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.68rem;
+      text-align: center;
+      margin-top: 6px;
+    }
+    .bigram-table th, .bigram-table td {
+      border: 1px solid #1e293b;
+      padding: 4px 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .bigram-table th {
+      color: var(--muted);
+      background: #070a10;
+    }
+
+    /* 6x6 Drawer Layout */
+    .drawer-grid-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+      margin-top: 12px;
+    }
+    @media (min-width: 720px) {
+      .drawer-grid-layout { grid-template-columns: 276px 1fr; gap: 22px; }
+    }
+    .pad-6x6 {
+      display: grid;
+      grid-template-columns: repeat(6, 44px);
+      grid-template-rows: repeat(6, 44px);
+      gap: 3px;
+      background: #263042;
+      padding: 5px;
+      border-radius: 10px;
+      width: fit-content;
+      margin: 0 auto;
+      user-select: none;
+      touch-action: none;
+    }
+    @media (min-width: 720px) {
+      .pad-6x6 { margin: 0; }
+    }
+    .pad-cell {
+      width: 44px;
+      height: 44px;
+      background: #0b0f17;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .pad-cell.wildcard {
+      background-image: radial-gradient(#334155 1px, transparent 1px);
+      background-size: 6px 6px;
+      color: #475569;
+    }
+    .palette-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .swatch-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 7px;
+      border: 2px solid transparent;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 0;
+    }
+    .swatch-btn.selected { border-color: var(--gold); transform: scale(1.08); }
+
+    .match-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .chip {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: #93c5fd;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .chip.active-chip {
+      background: var(--gold);
+      color: #000;
+      border-color: var(--gold);
+      font-weight: 700;
+    }
+    .chip:hover { background: var(--accent); color: #fff; }
+    .chip.active-chip:hover { background: var(--gold); color: #000; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Engine Status Card -->
+    <div class="card">
+      <div class="header">
+        <h2 style="margin:0; font-size:1.25rem;">π Single-Pass Chudnovsky Engine</h2>
+        <div class="badges-right">
+          <span class="badge algo-badge">Single-Pass Binary-Split</span>
+          <span class="badge mode-server" id="computeBadge">Compute: Server</span>
+          <span class="badge" id="ipBadge">IP: Detecting...</span>
+        </div>
+      </div>
+
+      <!-- Target Digits Selector (Single-Pass Efficiency) -->
+      <div class="target-config-box">
+        <div class="target-row">
+          <label for="targetDigitsInput" style="font-size:0.82rem; color:var(--muted); font-weight:600;">
+            🎯 Finishing Digits Count:
+          </label>
+          <input type="number" id="targetDigitsInput" min="100" max="5000000" step="1000" value="100000" oninput="syncPresetHighlight()" />
+          <div class="preset-chips">
+            <button type="button" class="preset-btn" data-val="10000" onclick="setTargetPreset(10000)">10K</button>
+            <button type="button" class="preset-btn" data-val="50000" onclick="setTargetPreset(50000)">50K</button>
+            <button type="button" class="preset-btn active-preset" data-val="100000" onclick="setTargetPreset(100000)">100K</button>
+            <button type="button" class="preset-btn" data-val="250000" onclick="setTargetPreset(250000)">250K</button>
+            <button type="button" class="preset-btn" data-val="500000" onclick="setTargetPreset(500000)">500K</button>
+            <button type="button" class="preset-btn" data-val="1000000" onclick="setTargetPreset(1000000)">1M</button>
+          </div>
+        </div>
+        <div style="font-size:0.74rem; color:var(--muted);">
+          Knowing the exact target count lets Chudnovsky build one optimal binary-splitting tree and run a single √10005 &amp; division at the end—eliminating intermediate recomputation.
+        </div>
+      </div>
+
+      <!-- Live Single-Pass Progress Bar -->
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="phaseLabel">Phase: Idle</span>
+          <span id="progressPctLabel">0% (0 / 100,000)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Status</div>
+          <div class="stat-val" id="statusText">IDLE</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Digits Ready</div>
+          <div class="stat-val" id="digitCount">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Throughput (d/s)</div>
+          <div class="stat-val" id="dpsText">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Runtime</div>
+          <div class="stat-val" id="elapsedText">0.0s</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn-start" id="startBtn" onclick="startCalc()">▶ Compute Target</button>
+        <button class="btn-stop" id="stopBtn" onclick="stopCalc()" disabled>■ Cancel</button>
+        <button class="btn-secondary" onclick="resetCalc()">↺ Reset</button>
+      </div>
+
+      <!-- Speed Curve Graph -->
+      <div class="graph-box">
+        <div class="graph-header">
+          <span>📈 Single-Pass Throughput Curve (Digits/sec vs. Time)</span>
+          <span id="peakDpsLabel">Peak: 0 d/s</span>
+        </div>
+        <canvas id="speedGraphCanvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Main Exploration & Visualization Workspace (Unlocks automatically when target completes!) -->
+    <div class="workspace" id="workspace">
+      <div class="card">
+        <div class="mode-bar">
+          <div class="tab-group">
+            <button class="btn-tab active" id="tabDigits" onclick="switchView('digits')">123 Digits</button>
+            <button class="btn-tab" id="tabLetters" onclick="switchView('letters')">🔤 Letters (A–I)</button>
+            <button class="btn-tab" id="tabColor" onclick="switchView('color')">🎨 Color Pixels</button>
+            <button class="btn-tab" id="tabBw" onclick="switchView('bw')">⬛⬜ B&W Pixels</button>
+            <button class="btn-tab" id="tabWalk" onclick="switchView('walk')">🧭 Digit Walk</button>
+            <button class="btn-tab" id="tabSpiral" onclick="switchView('spiral')">🌀 Ulam Spiral</button>
+          </div>
+
+          <div class="sub-controls-row" id="pixelControls" hidden>
+            <label>
+              Pixel:
+              <select id="pixelScaleSelect" onchange="updatePixelGeometry()">
+                <option value="4">4px</option>
+                <option value="8" selected>8px</option>
+                <option value="12">12px</option>
+              </select>
+            </label>
+            <label>
+              Cols:
+              <select id="gridColsSelect" onchange="updatePixelGeometry()">
+                <option value="24">24</option>
+                <option value="32" selected>32</option>
+                <option value="64">64</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="sub-controls-row" id="walkControls" hidden>
+            <label>
+              Steps:
+              <select id="walkLimitSelect" onchange="renderSpecialCanvas()">
+                <option value="5000">5,000</option>
+                <option value="25000" selected>25,000</option>
+                <option value="100000">100,000</option>
+                <option value="250000">250,000</option>
+              </select>
+            </label>
+            <label>
+              Angles:
+              <select id="walkAngleSelect" onchange="renderSpecialCanvas()">
+                <option value="10" selected>10-way (36°)</option>
+                <option value="4">4-way (90°)</option>
+                <option value="8">8-way (45°)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="sub-controls-row" id="spiralControls" hidden>
+            <label>
+              Cell Size:
+              <select id="spiralScaleSelect" onchange="renderSpecialCanvas()">
+                <option value="2">2px</option>
+                <option value="4" selected>4px</option>
+                <option value="6">6px</option>
+              </select>
+            </label>
+            <label>
+              Mode:
+              <select id="spiralModeSelect" onchange="renderSpecialCanvas()">
+                <option value="color" selected>10-Color</option>
+                <option value="bw">Odd/Even B&W</option>
+                <option value="prime">Prime Digits (2,3,5,7)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="utility-bar">
+          <input type="number" id="jumpPosInput" min="1" placeholder="Position #" />
+          <button class="btn-secondary" onclick="jumpToPosition()">Go to Position</button>
+          <button class="btn-secondary" style="margin-left:auto;" onclick="downloadPiTxt()">⬇ Download .txt</button>
+        </div>
+
+        <div id="digitSearchPanel">
+          <div class="search-bar">
+            <input type="text" inputmode="numeric" id="digitSearchInput" placeholder="Find numbers in π (e.g., 123, 0708)" />
+            <button class="btn-accent" onclick="searchDigits()">Find</button>
+          </div>
+          <div id="digitSearchStatus" style="font-size:0.84rem; color:var(--muted); margin-top:8px;"></div>
+          <div class="match-chips" id="digitMatchChips"></div>
+        </div>
+
+        <div id="letterSearchPanel" hidden>
+          <div style="font-size:0.78rem; color:var(--muted); margin-top:8px;">
+            Direct digit map: <b>1→A, 2→B, 3→C, 4→D, 5→E, 6→F, 7→G, 8→H, 9→I, 0→0</b>
+          </div>
+          <div class="search-bar">
+            <input type="text" id="letterSearchInput" placeholder="Find letters in π (e.g., A, II, BG, F)" style="text-transform:uppercase;" />
+            <button class="btn-accent" onclick="searchLetters()">Find Letters</button>
+          </div>
+          <div id="letterSearchStatus" style="font-size:0.84rem; color:var(--muted); margin-top:8px;"></div>
+          <div class="match-chips" id="letterMatchChips"></div>
+        </div>
+
+        <div style="margin-top:12px; display:flex; justify-content:space-between; gap:8px; font-size:0.75rem; color:var(--muted); flex-wrap:wrap;">
+          <span id="viewportRangeLabel">Showing positions 1 – 0</span>
+          <span id="viewportHintLabel">Full-scale scroll</span>
+        </div>
+
+        <div class="viewport-wrapper" id="viewportWrapper" onscroll="onViewportScroll()">
+          <div class="scroll-spacer" id="scrollSpacer">
+            <div class="sticky-stage" id="stickyStage">
+              <div id="textStage"></div>
+              <canvas id="pixelCanvas" hidden></canvas>
+              <canvas id="specialCanvas" hidden></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6x6 Visual Pattern Drawer & Scanner -->
+      <div class="card" id="patternDrawerCard" hidden>
+        <div class="header">
+          <h3 style="margin:0; font-size:1.05rem;">🖌️ 6×6 Pattern Finder (<span id="drawerModeTitle">Color</span>)</h3>
+          <button class="btn-secondary" style="padding:7px 12px; font-size:0.82rem;" onclick="clearPad()">Clear Grid</button>
+        </div>
+        <p style="color:var(--muted); font-size:0.82rem; margin:6px 0 10px;">
+          Tap or drag on the 6×6 pad to paint pixels. Blank cells match any pixel.
+        </p>
+
+        <div class="drawer-grid-layout">
+          <div>
+            <div class="pad-6x6" id="pad6x6"></div>
+          </div>
+
+          <div>
+            <div style="font-size:0.82rem; color:var(--muted);">Brush:</div>
+            <div class="palette-row" id="brushPalette"></div>
+
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-accent" style="width:100%;" onclick="scan6x6Pattern()">🔍 Find Drawn Pattern in Pixels</button>
+            </div>
+
+            <div id="patternSearchStatus" style="font-size:0.84rem; color:var(--muted); margin-top:10px;"></div>
+            <div class="match-chips" id="patternMatchChips"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Digit Distribution & Bigram Transition Heatmap -->
+      <div class="card" id="analyticsCard">
+        <div class="header">
+          <h3 style="margin:0; font-size:1.05rem;">📊 Digit Distribution & Bigram Heatmap</h3>
+          <span style="font-size:0.78rem; color:var(--muted);" id="analyticsSubtitle">0 digits analyzed</span>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="sub-panel">
+            <div style="font-size:0.82rem; font-weight:600; margin-bottom:8px;">Digit Frequency (0–9 vs. 10.0% Ideal)</div>
+            <div id="freqChartContainer"></div>
+          </div>
+
+          <div class="sub-panel">
+            <div style="font-size:0.82rem; font-weight:600; margin-bottom:4px;">10×10 Bigram Heatmap (Digit X → Next Digit Y)</div>
+            <div style="font-size:0.72rem; color:var(--muted); margin-bottom:6px;">Brighter cells indicate more frequent consecutive pairs.</div>
+            <div style="overflow-x:auto;">
+              <table class="bigram-table" id="bigramTable"></table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DIGIT_COLORS = [
+      '#1e293b', '#ef4444', '#f97316', '#eab308', '#22c55e',
+      '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#f8fafc'
+    ];
+
+    let totalDigits = 0;
+    let targetDigits = 100000;
+    let viewMode = 'digits';
+    let pollTimer = null;
+    let speedHistory = [];
+
+    // Hybrid Client/Server Single-Pass Worker State
+    let isRunning = false;
+    let activeComputeMode = 'server';
+    let localWebWorker = null;
+    let localStartMs = 0;
+    let localBaseElapsedMs = 0;
+    let localEstDigits = 0;
+    let localPhase = 'Idle';
+    let localTickerId = null;
+    let localLastSampleMs = 0;
+    let localLastSampleCount = 0;
+
+    const CHUNK_SIZE = 50000;
+    const chunkCache = new Map();
+    const pendingChunks = new Set();
+
+    let pixelScale = 8;
+    let gridCols = 32;
+
+    let digitMatchesList = [];
+    let digitMatchLength = 0;
+    let letterMatchesList = [];
+    let letterDigitLength = 0;
+    let patternMatchesList = [];
+    let selectedPatternMatch = null;
+
+    let padState = Array(36).fill(null);
+    let selectedBrush = 1;
+    let isPainting = false;
+
+    // Inline Web Worker code for non-blocking Single-Pass Chudnovsky in Browser
+    const inlineWorkerSource = `
+      const C = 640320n;
+      const C3_OVER_24 = (C * C * C) / 24n;
+
+      function binarySplit(a, b, onStep) {
+        if (b - a === 1n) {
+          let Pab, Qab;
+          if (a === 0n) {
+            Pab = 1n; Qab = 1n;
+          } else {
+            Pab = (6n * a - 5n) * (2n * a - 1n) * (6n * a - 1n);
+            Qab = a * a * a * C3_OVER_24;
+          }
+          let Tab = Pab * (13591409n + 545140134n * a);
+          if (a % 2n === 1n) Tab = -Tab;
+          if (onStep) onStep(1n);
+          return { P: Pab, Q: Qab, T: Tab };
+        }
+        const m = (a + b) / 2n;
+        const left = binarySplit(a, m, onStep);
+        const right = binarySplit(m, b, onStep);
+        return {
+          P: left.P * right.P,
+          Q: left.Q * right.Q,
+          T: right.Q * left.T + left.P * right.T
+        };
+      }
+
+      function bigIntSqrt(n) {
+        if (n < 2n) return n;
+        const bitLen = n.toString(2).length;
+        let x = 1n << BigInt((bitLen + 1) >> 1);
+        while (true) {
+          const y = (x + n / x) >> 1n;
+          if (y >= x) return x;
+          x = y;
+        }
+      }
+
+      self.onmessage = function(e) {
+        if (e.data && e.data.command === 'compute') {
+          const digits = e.data.targetDigits;
+          const guard = 16;
+          const totalPrecision = digits + guard;
+          const totalTerms = BigInt(Math.ceil(totalPrecision / 14.181647462725477) + 2);
+          const totalTermsNum = Number(totalTerms);
+          let completedTerms = 0;
+          let lastReport = Date.now();
+
+          self.postMessage({ type: 'progress', estDigits: 0, phase: 'Binary-Splitting Tree' });
+
+          const { Q, T } = binarySplit(0n, totalTerms, (inc) => {
+            completedTerms += Number(inc);
+            if ((completedTerms & 127) === 0) {
+              const now = Date.now();
+              if (now - lastReport >= 120) {
+                lastReport = now;
+                const est = Math.min(digits - 1, Math.floor((completedTerms / totalTermsNum) * digits * 0.72));
+                self.postMessage({ type: 'progress', estDigits: est, phase: 'Binary-Splitting Tree' });
+              }
+            }
+          });
+
+          self.postMessage({ type: 'progress', estDigits: Math.floor(digits * 0.75), phase: 'BigInt √10005' });
+          const scale = 10n ** BigInt(totalPrecision);
+          const sqrtC = bigIntSqrt(10005n * scale * scale);
+
+          self.postMessage({ type: 'progress', estDigits: Math.floor(digits * 0.9), phase: 'Final Division' });
+          const piScaled = (Q * 426880n * sqrtC) / T;
+          const result = piScaled.toString().slice(1, 1 + digits);
+
+          self.postMessage({ type: 'done', digits: result });
+        }
+      };
+    `;
+
+    function setTargetPreset(val) {
+      document.getElementById('targetDigitsInput').value = val;
+      syncPresetHighlight();
+    }
+
+    function syncPresetHighlight() {
+      const val = parseInt(document.getElementById('targetDigitsInput').value, 10);
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.toggle('active-preset', parseInt(btn.dataset.val, 10) === val);
+      });
+    }
+
+    function digitToLetter(ch) {
+      const d = ch.charCodeAt(0) - 48;
+      if (d >= 1 && d <= 9) return String.fromCharCode(64 + d);
+      return '0';
+    }
+
+    function isUserPresentOnPage() {
+      return document.visibilityState === 'visible' && document.hasFocus();
+    }
+
+    function updateComputeBadge() {
+      const badge = document.getElementById('computeBadge');
+      if (!isRunning) {
+        badge.textContent = 'Compute: Standby';
+        badge.className = 'badge';
+        return;
+      }
+      if (activeComputeMode === 'client') {
+        badge.textContent = 'Compute: Local (Browser)';
+        badge.className = 'badge mode-local';
+      } else {
+        badge.textContent = 'Compute: Server';
+        badge.className = 'badge mode-server';
+      }
+    }
+
+    function updateProgressBar(effectiveCount, target, phase) {
+      const safeTarget = Math.max(1, target);
+      const pct = Math.min(100, Math.round((effectiveCount / safeTarget) * 100));
+      document.getElementById('phaseLabel').textContent = `Phase: ${phase}`;
+      document.getElementById('progressPctLabel').textContent =
+        `${pct}% (${effectiveCount.toLocaleString()} / ${safeTarget.toLocaleString()})`;
+      document.getElementById('progressFill').style.width = `${pct}%`;
+    }
+
+    function isMobileScreen() {
+      return window.innerWidth < 640;
+    }
+
+    function getViewportHeight() {
+      return isMobileScreen() ? 380 : 460;
+    }
+
+    function getTextRowHeight() {
+      return isMobileScreen() ? 24 : 26;
+    }
+
+    function getItemsPerRow() {
+      return isMobileScreen() ? 24 : 44;
+    }
+
+    function drawSpeedGraph() {
+      const canvas = document.getElementById('speedGraphCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(280, Math.floor(rect.width));
+      const height = 140;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#070a10';
+      ctx.fillRect(0, 0, width, height);
+
+      const padL = 52;
+      const padR = 14;
+      const padT = 14;
+      const padB = 24;
+      const plotW = width - padL - padR;
+      const plotH = height - padT - padB;
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const y = padT + (plotH * i) / 3;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(width - padR, y);
+        ctx.stroke();
+      }
+
+      if (!speedHistory || speedHistory.length === 0) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Pick a target count and press Compute Target', width / 2, height / 2 + 4);
+        document.getElementById('peakDpsLabel').textContent = 'Peak: 0 d/s';
+        return;
+      }
+
+      const maxDps = Math.max(10, ...speedHistory.map(p => p.dps));
+      const minT = speedHistory[0].t;
+      const maxT = Math.max(minT + 0.5, speedHistory[speedHistory.length - 1].t);
+      document.getElementById('peakDpsLabel').textContent = `Peak: ${maxDps.toLocaleString()} d/s`;
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(maxDps.toLocaleString(), padL - 6, padT + 4);
+      ctx.fillText(Math.round(maxDps / 2).toLocaleString(), padL - 6, padT + plotH / 2 + 3);
+      ctx.fillText('0', padL - 6, padT + plotH + 3);
+
+      ctx.textAlign = 'left';
+      ctx.fillText(`${minT}s`, padL, height - 6);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${maxT}s`, width - padR, height - 6);
+
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+      grad.addColorStop(0, 'rgba(34, 197, 94, 0.35)');
+      grad.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+      ctx.beginPath();
+      speedHistory.forEach((pt, idx) => {
+        const x = padL + ((pt.t - minT) / (maxT - minT)) * plotW;
+        const y = padT + plotH - (pt.dps / maxDps) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+
+      const lastX = padL + ((speedHistory[speedHistory.length - 1].t - minT) / (maxT - minT)) * plotW;
+      ctx.lineTo(lastX, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      speedHistory.forEach((pt, idx) => {
+        const x = padL + ((pt.t - minT) / (maxT - minT)) * plotW;
+        const y = padT + plotH - (pt.dps / maxDps) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // --- Local Single-Pass Web Worker Controller ---
+    function stopLocalWebWorker() {
+      if (localWebWorker) {
+        localWebWorker.terminate();
+        localWebWorker = null;
+      }
+      if (localTickerId) {
+        clearInterval(localTickerId);
+        localTickerId = null;
+      }
+    }
+
+    function startLocalWebWorker(target) {
+      stopLocalWebWorker();
+      localStartMs = Date.now();
+      localEstDigits = 0;
+      localPhase = 'Binary-Splitting Tree';
+      localLastSampleMs = localStartMs;
+      localLastSampleCount = 0;
+
+      const blob = new Blob([inlineWorkerSource], { type: 'application/javascript' });
+      const workerUrl = URL.createObjectURL(blob);
+      localWebWorker = new Worker(workerUrl);
+
+      localWebWorker.onmessage = async (e) => {
+        const msg = e.data;
+        if (!isRunning || activeComputeMode !== 'client') return;
+
+        if (msg.type === 'progress') {
+          localEstDigits = msg.estDigits;
+          localPhase = msg.phase;
+        } else if (msg.type === 'done') {
+          const now = Date.now();
+          const totalElapsedMs = localBaseElapsedMs + Math.max(1, now - localStartMs);
+          const totalSec = Math.max(0.05, totalElapsedMs / 1000);
+          const avgDps = Math.round(msg.digits.length / totalSec);
+          speedHistory.push({ t: Number(totalSec.toFixed(1)), dps: avgDps });
+
+          stopLocalWebWorker();
+          isRunning = false;
+          totalDigits = msg.digits.length;
+          updateComputeBadge();
+          updateProgressBar(totalDigits, targetDigits, 'Complete');
+
+          await fetch('/api/complete-client', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              digits: msg.digits,
+              elapsedMs: totalElapsedMs,
+              speedHistory
+            })
+          });
+
+          await fetchStatus();
+        }
+      };
+
+      localWebWorker.postMessage({ command: 'compute', targetDigits: target });
+
+      localTickerId = setInterval(() => {
+        if (!isRunning || activeComputeMode !== 'client') return;
+        const now = Date.now();
+        const elapsedMs = localBaseElapsedMs + (now - localStartMs);
+        const elapsedSec = elapsedMs / 1000;
+        const dps = elapsedSec > 0.05 ? Math.round(localEstDigits / elapsedSec) : 0;
+
+        if (now - localLastSampleMs >= 500) {
+          const dt = (now - localLastSampleMs) / 1000;
+          const dCount = Math.max(0, localEstDigits - localLastSampleCount);
+          speedHistory.push({
+            t: Number(elapsedSec.toFixed(1)),
+            dps: dt > 0 ? Math.round(dCount / dt) : dps
+          });
+          localLastSampleMs = now;
+          localLastSampleCount = localEstDigits;
+        }
+
+        document.getElementById('digitCount').textContent = localEstDigits.toLocaleString();
+        document.getElementById('dpsText').textContent = dps.toLocaleString();
+        document.getElementById('elapsedText').textContent = `${elapsedSec.toFixed(1)}s`;
+        updateProgressBar(localEstDigits, targetDigits, localPhase);
+        drawSpeedGraph();
+      }, 150);
+    }
+
+    async function switchComputeMode(targetMode) {
+      if (!isRunning) {
+        activeComputeMode = targetMode;
+        updateComputeBadge();
+        return;
+      }
+      if (activeComputeMode === targetMode) return;
+
+      const now = Date.now();
+      if (activeComputeMode === 'client') {
+        localBaseElapsedMs += Math.max(0, now - localStartMs);
+        stopLocalWebWorker();
+      }
+
+      activeComputeMode = targetMode;
+      updateComputeBadge();
+
+      await fetch('/api/mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: targetMode })
+      });
+
+      if (targetMode === 'client') {
+        startLocalWebWorker(targetDigits);
+      } else {
+        await fetchStatus();
+      }
+    }
+
+    async function fetchStatus() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+
+      document.getElementById('ipBadge').textContent = `IP: ${data.ip}`;
+      document.getElementById('statusText').textContent = data.status.toUpperCase();
+
+      isRunning = data.status === 'running';
+      document.getElementById('startBtn').disabled = isRunning;
+      document.getElementById('stopBtn').disabled = !isRunning;
+      document.getElementById('targetDigitsInput').disabled = isRunning;
+
+      if (data.targetDigits) {
+        targetDigits = data.targetDigits;
+      }
+
+      if (isRunning && activeComputeMode === 'client') {
+        updateComputeBadge();
+        return;
+      }
+
+      const countChanged = totalDigits !== data.count;
+      totalDigits = data.count;
+      speedHistory = data.speedHistory || [];
+
+      const displayCount = isRunning ? (data.effectiveCount || 0) : totalDigits;
+      const elapsedSec = ((data.elapsedMs || 0) / 1000).toFixed(1);
+
+      document.getElementById('digitCount').textContent = displayCount.toLocaleString();
+      document.getElementById('dpsText').textContent = (data.digitsPerSec || 0).toLocaleString();
+      document.getElementById('elapsedText').textContent = `${elapsedSec}s`;
+      updateProgressBar(displayCount, targetDigits, data.phase || 'Idle');
+      drawSpeedGraph();
+      updateComputeBadge();
+
+      const workspace = document.getElementById('workspace');
+      if (!isRunning && totalDigits > 0) {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        if (!workspace.classList.contains('visible') || countChanged) {
+          workspace.classList.add('visible');
+          chunkCache.clear();
+          updateScrollSpacer();
+          renderActiveView();
+          loadAnalytics();
+        }
+      } else {
+        workspace.classList.remove('visible');
+      }
+    }
+
+    async function startCalc() {
+      const rawTarget = parseInt(document.getElementById('targetDigitsInput').value, 10);
+      targetDigits = Math.max(10, Math.min(5000000, isNaN(rawTarget) ? 100000 : rawTarget));
+      document.getElementById('targetDigitsInput').value = targetDigits;
+      syncPresetHighlight();
+
+      const present = isUserPresentOnPage();
+      const desiredMode = present ? 'client' : 'server';
+
+      totalDigits = 0;
+      localBaseElapsedMs = 0;
+      speedHistory = [];
+      isRunning = true;
+      activeComputeMode = desiredMode;
+
+      document.getElementById('statusText').textContent = 'RUNNING';
+      document.getElementById('startBtn').disabled = true;
+      document.getElementById('stopBtn').disabled = false;
+      document.getElementById('targetDigitsInput').disabled = true;
+      document.getElementById('workspace').classList.remove('visible');
+      updateComputeBadge();
+      updateProgressBar(0, targetDigits, 'Starting Single-Pass');
+
+      await fetch('/api/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: desiredMode, targetDigits })
+      });
+
+      if (!pollTimer) pollTimer = setInterval(fetchStatus, 600);
+
+      if (desiredMode === 'client') {
+        startLocalWebWorker(targetDigits);
+      } else {
+        fetchStatus();
+      }
+    }
+
+    async function stopCalc() {
+      stopLocalWebWorker();
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      isRunning = false;
+      updateComputeBadge();
+
+      await fetch('/api/stop', { method: 'POST' });
+      await fetchStatus();
+    }
+
+    async function resetCalc() {
+      stopLocalWebWorker();
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      isRunning = false;
+      totalDigits = 0;
+      localBaseElapsedMs = 0;
+      speedHistory = [];
+      digitMatchesList = [];
+      letterMatchesList = [];
+      patternMatchesList = [];
+      selectedPatternMatch = null;
+
+      await fetch('/api/reset', { method: 'POST' });
+      chunkCache.clear();
+      drawSpeedGraph();
+      fetchStatus();
+    }
+
+    function switchView(mode) {
+      viewMode = mode;
+      document.getElementById('tabDigits').classList.toggle('active', mode === 'digits');
+      document.getElementById('tabLetters').classList.toggle('active', mode === 'letters');
+      document.getElementById('tabColor').classList.toggle('active', mode === 'color');
+      document.getElementById('tabBw').classList.toggle('active', mode === 'bw');
+      document.getElementById('tabWalk').classList.toggle('active', mode === 'walk');
+      document.getElementById('tabSpiral').classList.toggle('active', mode === 'spiral');
+
+      const isPixel = mode === 'color' || mode === 'bw';
+      const isSpecial = mode === 'walk' || mode === 'spiral';
+
+      document.getElementById('pixelControls').hidden = !isPixel;
+      document.getElementById('walkControls').hidden = mode !== 'walk';
+      document.getElementById('spiralControls').hidden = mode !== 'spiral';
+
+      document.getElementById('digitSearchPanel').hidden = mode !== 'digits';
+      document.getElementById('letterSearchPanel').hidden = mode !== 'letters';
+      document.getElementById('patternDrawerCard').hidden = !isPixel;
+
+      document.getElementById('textStage').hidden = isPixel || isSpecial;
+      document.getElementById('pixelCanvas').hidden = !isPixel;
+      document.getElementById('specialCanvas').hidden = !isSpecial;
+
+      if (isPixel) {
+        document.getElementById('drawerModeTitle').textContent =
+          mode === 'color' ? 'Color Pixels' : 'B&W Pixels';
+        clearPad();
+        buildBrushPalette();
+        updatePixelGeometry();
+      } else if (isSpecial) {
+        updateScrollSpacer();
+        renderSpecialCanvas();
+      } else {
+        updateScrollSpacer();
+        renderViewport();
+      }
+    }
+
+    function renderActiveView() {
+      if (viewMode === 'walk' || viewMode === 'spiral') {
+        renderSpecialCanvas();
+      } else {
+        renderViewport();
+      }
+    }
+
+    function updatePixelGeometry() {
+      pixelScale = parseInt(document.getElementById('pixelScaleSelect').value, 10);
+      gridCols = parseInt(document.getElementById('gridColsSelect').value, 10);
+      selectedPatternMatch = null;
+      patternMatchesList = [];
+      document.getElementById('patternMatchChips').innerHTML = '';
+      updateScrollSpacer();
+      renderViewport();
+    }
+
+    function updateScrollSpacer() {
+      const spacer = document.getElementById('scrollSpacer');
+      const stage = document.getElementById('stickyStage');
+      const vh = getViewportHeight();
+      stage.style.height = `${vh}px`;
+
+      if (viewMode === 'walk' || viewMode === 'spiral') {
+        spacer.style.width = '100%';
+        spacer.style.height = `${vh}px`;
+        document.getElementById('viewportHintLabel').textContent =
+          viewMode === 'walk' ? '2D Angular Random Walk' : 'Outward Square Spiral';
+      } else if (viewMode === 'digits' || viewMode === 'letters') {
+        const totalRows = Math.ceil(totalDigits / getItemsPerRow());
+        spacer.style.width = '100%';
+        spacer.style.height = `${Math.max(vh, totalRows * getTextRowHeight())}px`;
+        document.getElementById('viewportHintLabel').textContent = 'Full-scale scroll';
+      } else {
+        const totalRows = Math.ceil(totalDigits / gridCols);
+        spacer.style.width = `${Math.max(300, gridCols * pixelScale)}px`;
+        spacer.style.height = `${Math.max(vh, totalRows * pixelScale)}px`;
+        document.getElementById('viewportHintLabel').textContent = 'Full-scale scroll';
+      }
+    }
+
+    async function ensureRangeLoaded(startIdx, endIdx, callback) {
+      const firstChunk = Math.floor(Math.max(0, startIdx - 2) / CHUNK_SIZE);
+      const lastChunk = Math.floor(Math.min(totalDigits - 1, endIdx + 2) / CHUNK_SIZE);
+      let needed = false;
+
+      for (let c = firstChunk; c <= lastChunk; c++) {
+        if (!chunkCache.has(c)) {
+          needed = true;
+          if (!pendingChunks.has(c)) {
+            pendingChunks.add(c);
+            const chunkStart = c * CHUNK_SIZE;
+            fetch(`/api/chunk?start=${chunkStart}&length=${CHUNK_SIZE}`)
+              .then(r => r.json())
+              .then(res => {
+                chunkCache.set(c, res.data);
+                pendingChunks.delete(c);
+                if (callback) callback();
+                else renderActiveView();
+              })
+              .catch(() => pendingChunks.delete(c));
+          }
+        }
+      }
+      return !needed;
+    }
+
+    function getDigitAt(idx) {
+      if (idx < 0 || idx >= totalDigits) return null;
+      const c = Math.floor(idx / CHUNK_SIZE);
+      const chunk = chunkCache.get(c);
+      if (chunk && idx - c * CHUNK_SIZE < chunk.length) {
+        return chunk[idx - c * CHUNK_SIZE];
+      }
+      return null;
+    }
+
+    function isDigitIndexHighlighted(idx) {
+      if (digitMatchLength <= 0 || digitMatchesList.length === 0) return false;
+      for (let i = 0; i < digitMatchesList.length; i++) {
+        const start = digitMatchesList[i];
+        if (idx >= start && idx < start + digitMatchLength) return true;
+      }
+      return false;
+    }
+
+    function isLetterDigitIndexHighlighted(idx) {
+      if (letterDigitLength <= 0 || letterMatchesList.length === 0) return false;
+      for (let i = 0; i < letterMatchesList.length; i++) {
+        const start = letterMatchesList[i];
+        if (idx >= start && idx < start + letterDigitLength) return true;
+      }
+      return false;
+    }
+
+    function onViewportScroll() {
+      if (viewMode !== 'walk' && viewMode !== 'spiral') {
+        renderViewport();
+      }
+    }
+
+    function renderViewport() {
+      if (totalDigits === 0 || viewMode === 'walk' || viewMode === 'spiral') return;
+      const wrapper = document.getElementById('viewportWrapper');
+      const scrollTop = wrapper.scrollTop;
+      const vh = getViewportHeight();
+
+      if (viewMode === 'digits' || viewMode === 'letters') {
+        const rowH = getTextRowHeight();
+        const perRow = getItemsPerRow();
+        const firstRow = Math.floor(scrollTop / rowH);
+        const visibleRows = Math.ceil(vh / rowH) + 1;
+        const startIdx = firstRow * perRow;
+        const endIdx = Math.min(totalDigits, (firstRow + visibleRows) * perRow);
+
+        document.getElementById('viewportRangeLabel').textContent =
+          `${viewMode === 'letters' ? 'Letters' : 'Digits'} ${(startIdx + 1).toLocaleString()} – ${endIdx.toLocaleString()} of ${totalDigits.toLocaleString()}`;
+
+        ensureRangeLoaded(startIdx, endIdx);
+
+        const stage = document.getElementById('textStage');
+        let html = '';
+        for (let r = firstRow; r < firstRow + visibleRows; r++) {
+          const rowStart = r * perRow;
+          if (rowStart >= totalDigits) break;
+
+          let rowChars = '';
+          for (let i = 0; i < perRow; i++) {
+            const idx = rowStart + i;
+            if (idx >= totalDigits) break;
+            const rawCh = getDigitAt(idx);
+            if (!rawCh) {
+              rowChars += '·';
+              continue;
+            }
+            const outCh = viewMode === 'letters' ? digitToLetter(rawCh) : rawCh;
+            const hl = viewMode === 'letters'
+              ? isLetterDigitIndexHighlighted(idx)
+              : isDigitIndexHighlighted(idx);
+
+            rowChars += hl ? `<span class="match-hl">${outCh}</span>` : outCh;
+          }
+          html += `<div class="text-row"><span class="row-idx">#${(rowStart + 1).toLocaleString()}</span>${rowChars}</div>`;
+        }
+        stage.innerHTML = html;
+
+      } else {
+        const canvas = document.getElementById('pixelCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWidth = gridCols * pixelScale;
+        canvas.width = canvasWidth;
+        canvas.height = vh;
+
+        const firstRow = Math.floor(scrollTop / pixelScale);
+        const visibleRows = Math.ceil(vh / pixelScale) + 1;
+        const startIdx = firstRow * gridCols;
+        const endIdx = Math.min(totalDigits, (firstRow + visibleRows) * gridCols);
+
+        document.getElementById('viewportRangeLabel').textContent =
+          `Pixels ${(startIdx + 1).toLocaleString()} – ${endIdx.toLocaleString()} (Row ${firstRow + 1})`;
+
+        ensureRangeLoaded(startIdx, endIdx);
+
+        ctx.fillStyle = '#070a10';
+        ctx.fillRect(0, 0, canvasWidth, vh);
+
+        for (let r = 0; r < visibleRows; r++) {
+          const absRow = firstRow + r;
+          const rowStart = absRow * gridCols;
+          if (rowStart >= totalDigits) break;
+
+          for (let c = 0; c < gridCols; c++) {
+            const idx = rowStart + c;
+            if (idx >= totalDigits) break;
+            const ch = getDigitAt(idx);
+            if (!ch) continue;
+
+            const d = ch.charCodeAt(0) - 48;
+            if (viewMode === 'color') {
+              ctx.fillStyle = DIGIT_COLORS[d];
+            } else {
+              ctx.fillStyle = d % 2 === 1 ? '#f8fafc' : '#0f172a';
+            }
+            ctx.fillRect(c * pixelScale, r * pixelScale, pixelScale, pixelScale);
+          }
+        }
+
+        const boxSize = 6 * pixelScale;
+        for (let i = 0; i < patternMatchesList.length; i++) {
+          const m = patternMatchesList[i];
+          const boxY = (m.row - firstRow) * pixelScale;
+          const boxX = m.col * pixelScale;
+          if (boxY + boxSize >= 0 && boxY <= vh) {
+            const isSelected =
+              selectedPatternMatch &&
+              selectedPatternMatch.row === m.row &&
+              selectedPatternMatch.col === m.col;
+            ctx.strokeStyle = isSelected ? '#facc15' : 'rgba(250, 204, 21, 0.45)';
+            ctx.lineWidth = isSelected ? 3 : 1.5;
+            ctx.strokeRect(boxX + 1, boxY + 1, boxSize - 2, boxSize - 2);
+          }
+        }
+      }
+    }
+
+    function renderSpecialCanvas() {
+      if (totalDigits === 0) return;
+      const canvas = document.getElementById('specialCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = document.getElementById('stickyStage').getBoundingClientRect();
+      const width = Math.max(300, Math.floor(rect.width));
+      const height = getViewportHeight();
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#070a10';
+      ctx.fillRect(0, 0, width, height);
+
+      if (viewMode === 'walk') {
+        const limit = Math.min(totalDigits, parseInt(document.getElementById('walkLimitSelect').value, 10));
+        const ways = parseInt(document.getElementById('walkAngleSelect').value, 10);
+        document.getElementById('viewportRangeLabel').textContent =
+          `Digit Walk: first ${limit.toLocaleString()} digits (${ways}-way angles)`;
+
+        const ready = ensureRangeLoaded(0, limit - 1, renderSpecialCanvas);
+        if (!ready) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Loading digits for Digit Walk...', width / 2, height / 2);
+          return;
+        }
+
+        let x = 0, y = 0;
+        let minX = 0, maxX = 0, minY = 0, maxY = 0;
+        for (let i = 0; i < limit; i++) {
+          const ch = getDigitAt(i);
+          if (!ch) break;
+          const d = ch.charCodeAt(0) - 48;
+          const angle = ((d % ways) / ways) * Math.PI * 2;
+          x += Math.cos(angle);
+          y += Math.sin(angle);
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+
+        const spanX = Math.max(1, maxX - minX);
+        const spanY = Math.max(1, maxY - minY);
+        const pad = 28;
+        const scale = Math.min((width - pad * 2) / spanX, (height - pad * 2) / spanY);
+        const offsetX = width / 2 - ((minX + maxX) / 2) * scale;
+        const offsetY = height / 2 - ((minY + maxY) / 2) * scale;
+
+        x = 0; y = 0;
+        ctx.lineWidth = limit > 50000 ? 0.7 : 1.1;
+        const batchSize = 500;
+        for (let start = 0; start < limit; start += batchSize) {
+          const end = Math.min(limit, start + batchSize);
+          const hue = Math.round((start / limit) * 300);
+          ctx.strokeStyle = `hsla(${hue}, 85%, 60%, 0.75)`;
+          ctx.beginPath();
+          ctx.moveTo(offsetX + x * scale, offsetY + y * scale);
+          for (let i = start; i < end; i++) {
+            const ch = getDigitAt(i);
+            if (!ch) break;
+            const d = ch.charCodeAt(0) - 48;
+            const angle = ((d % ways) / ways) * Math.PI * 2;
+            x += Math.cos(angle);
+            y += Math.sin(angle);
+            ctx.lineTo(offsetX + x * scale, offsetY + y * scale);
+          }
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(offsetX, offsetY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(offsetX + x * scale, offsetY + y * scale, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (viewMode === 'spiral') {
+        const cellSize = parseInt(document.getElementById('spiralScaleSelect').value, 10);
+        const spiralMode = document.getElementById('spiralModeSelect').value;
+        const colsFit = Math.floor(width / cellSize);
+        const rowsFit = Math.floor(height / cellSize);
+        const maxSpiralCells = Math.min(totalDigits, colsFit * rowsFit);
+
+        document.getElementById('viewportRangeLabel').textContent =
+          `Ulam Spiral: center outward (${maxSpiralCells.toLocaleString()} digits)`;
+
+        const ready = ensureRangeLoaded(0, maxSpiralCells - 1, renderSpecialCanvas);
+        if (!ready) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Loading digits for Spiral...', width / 2, height / 2);
+          return;
+        }
+
+        let gx = Math.floor(colsFit / 2);
+        let gy = Math.floor(rowsFit / 2);
+        const dirs = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+        let dirIdx = 0;
+        let stepLen = 1;
+        let stepsTaken = 0;
+        let turns = 0;
+
+        for (let i = 0; i < maxSpiralCells; i++) {
+          const ch = getDigitAt(i);
+          if (!ch) break;
+          const d = ch.charCodeAt(0) - 48;
+
+          if (gx >= 0 && gx < colsFit && gy >= 0 && gy < rowsFit) {
+            if (spiralMode === 'color') {
+              ctx.fillStyle = DIGIT_COLORS[d];
+            } else if (spiralMode === 'bw') {
+              ctx.fillStyle = d % 2 === 1 ? '#f8fafc' : '#1e293b';
+            } else {
+              ctx.fillStyle = (d === 2 || d === 3 || d === 5 || d === 7) ? '#38bdf8' : '#0f172a';
+            }
+            ctx.fillRect(gx * cellSize, gy * cellSize, cellSize, cellSize);
+          }
+
+          gx += dirs[dirIdx][0];
+          gy += dirs[dirIdx][1];
+          stepsTaken++;
+          if (stepsTaken === stepLen) {
+            stepsTaken = 0;
+            dirIdx = (dirIdx + 1) % 4;
+            turns++;
+            if (turns % 2 === 0) stepLen++;
+          }
+        }
+      }
+    }
+
+    function jumpToPosition() {
+      const val = parseInt(document.getElementById('jumpPosInput').value, 10);
+      if (isNaN(val) || val < 1 || val > totalDigits) return;
+      const idx = val - 1;
+
+      if (viewMode === 'walk' || viewMode === 'spiral') {
+        switchView('digits');
+      }
+
+      const wrapper = document.getElementById('viewportWrapper');
+      if (viewMode === 'digits' || viewMode === 'letters') {
+        const targetRow = Math.floor(idx / getItemsPerRow());
+        wrapper.scrollTop = Math.max(0, (targetRow - 2) * getTextRowHeight());
+      } else {
+        const targetRow = Math.floor(idx / gridCols);
+        wrapper.scrollTop = Math.max(0, (targetRow - 2) * pixelScale);
+      }
+      renderViewport();
+    }
+
+    function downloadPiTxt() {
+      if (totalDigits === 0) return;
+      window.location.href = '/api/export';
+    }
+
+    async function loadAnalytics() {
+      if (totalDigits === 0) return;
+      const res = await fetch('/api/analytics');
+      const data = await res.json();
+
+      document.getElementById('analyticsSubtitle').textContent =
+        `${data.total.toLocaleString()} digits analyzed`;
+
+      const freqContainer = document.getElementById('freqChartContainer');
+      const maxCount = Math.max(1, ...data.counts);
+      let freqHtml = '';
+
+      for (let d = 0; d <= 9; d++) {
+        const cnt = data.counts[d];
+        const pct = data.total > 0 ? ((cnt / data.total) * 100).toFixed(2) : '0.00';
+        const barPct = Math.round((cnt / maxCount) * 100);
+        const textColor = [3, 4, 5, 9].includes(d) ? '#000' : '#fff';
+        freqHtml += `
+          <div class="freq-row">
+            <div class="freq-digit" style="background:${DIGIT_COLORS[d]}; color:${textColor};">${d}</div>
+            <div class="freq-track">
+              <div class="freq-fill" style="width:${barPct}%; background:${DIGIT_COLORS[d]};"></div>
+            </div>
+            <div class="freq-meta">${cnt.toLocaleString()} (${pct}%)</div>
+          </div>
+        `;
+      }
+      freqContainer.innerHTML = freqHtml;
+
+      let maxBi = 1;
+      for (let r = 0; r < 10; r++) {
+        for (let c = 0; c < 10; c++) {
+          if (data.bigrams[r][c] > maxBi) maxBi = data.bigrams[r][c];
+        }
+      }
+
+      let tableHtml = '<thead><tr><th>X\Y</th>';
+      for (let c = 0; c < 10; c++) tableHtml += `<th>${c}</th>`;
+      tableHtml += '</tr></thead><tbody>';
+
+      for (let r = 0; r < 10; r++) {
+        tableHtml += `<tr><th>${r}</th>`;
+        for (let c = 0; c < 10; c++) {
+          const val = data.bigrams[r][c];
+          const intensity = val / maxBi;
+          const bg = `rgba(56, 189, 248, ${(0.08 + intensity * 0.78).toFixed(2)})`;
+          const fg = intensity > 0.55 ? '#000' : '#e2e8f0';
+          tableHtml += `<td style="background:${bg}; color:${fg};" title="${r}${c}: ${val}">${val}</td>`;
+        }
+        tableHtml += '</tr>';
+      }
+      tableHtml += '</tbody>';
+      document.getElementById('bigramTable').innerHTML = tableHtml;
+    }
+
+    async function searchDigits() {
+      const q = document.getElementById('digitSearchInput').value.trim();
+      const status = document.getElementById('digitSearchStatus');
+      const chips = document.getElementById('digitMatchChips');
+      if (!q) return;
+
+      const res = await fetch(`/api/search-digits?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (data.error) {
+        status.textContent = data.error;
+        return;
+      }
+
+      digitMatchesList = data.matches || [];
+      digitMatchLength = data.query.length;
+
+      if (data.totalMatches === 0) {
+        status.textContent = `No matches for "${data.query}" in ${totalDigits.toLocaleString()} digits.`;
+        chips.innerHTML = '';
+        renderViewport();
+        return;
+      }
+
+      status.textContent = `Found ${data.totalMatches.toLocaleString()} match(es) for "${data.query}" (highlighted in yellow):`;
+      chips.innerHTML = digitMatchesList
+        .slice(0, 60)
+        .map((idx, i) => `<span class="chip${i === 0 ? ' active-chip' : ''}" id="dchip-${idx}" onclick="jumpToTextDigit(${idx}, 'digitMatchChips', 'dchip-${idx}')">#${(idx + 1).toLocaleString()}</span>`)
+        .join('');
+
+      jumpToTextDigit(digitMatchesList[0], 'digitMatchChips', `dchip-${digitMatchesList[0]}`);
+    }
+
+    async function searchLetters() {
+      const q = document.getElementById('letterSearchInput').value.trim().toUpperCase();
+      const status = document.getElementById('letterSearchStatus');
+      const chips = document.getElementById('letterMatchChips');
+      if (!q) return;
+
+      const res = await fetch(`/api/search-letters?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (data.error) {
+        status.textContent = data.error;
+        return;
+      }
+
+      letterMatchesList = data.matches || [];
+      letterDigitLength = data.digitPattern.length;
+
+      if (data.totalMatches === 0) {
+        status.textContent = `No matches for "${data.query}" (${data.digitPattern}) in ${totalDigits.toLocaleString()} characters.`;
+        chips.innerHTML = '';
+        renderViewport();
+        return;
+      }
+
+      status.textContent = `Found ${data.totalMatches.toLocaleString()} match(es) for "${data.query}" [${data.digitPattern}] (highlighted in yellow):`;
+      chips.innerHTML = letterMatchesList
+        .slice(0, 60)
+        .map((idx, i) => `<span class="chip${i === 0 ? ' active-chip' : ''}" id="lchip-${idx}" onclick="jumpToTextDigit(${idx}, 'letterMatchChips', 'lchip-${idx}')">#${(idx + 1).toLocaleString()}</span>`)
+        .join('');
+
+      jumpToTextDigit(letterMatchesList[0], 'letterMatchChips', `lchip-${letterMatchesList[0]}`);
+    }
+
+    function jumpToTextDigit(digitIndex, containerId, chipId) {
+      document.querySelectorAll(`#${containerId} .chip`).forEach(el => el.classList.remove('active-chip'));
+      const activeChip = document.getElementById(chipId);
+      if (activeChip) activeChip.classList.add('active-chip');
+
+      const targetRow = Math.floor(digitIndex / getItemsPerRow());
+      const wrapper = document.getElementById('viewportWrapper');
+      wrapper.scrollTop = Math.max(0, (targetRow - 3) * getTextRowHeight());
+      renderViewport();
+    }
+
+    function initPad() {
+      const pad = document.getElementById('pad6x6');
+      pad.innerHTML = '';
+      for (let i = 0; i < 36; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'pad-cell wildcard';
+        cell.dataset.index = i;
+
+        cell.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          isPainting = true;
+          pad.setPointerCapture(e.pointerId);
+          paintCell(i);
+        });
+
+        cell.addEventListener('pointermove', (e) => {
+          if (!isPainting) return;
+          const target = document.elementFromPoint(e.clientX, e.clientY);
+          if (target && target.dataset && target.dataset.index !== undefined) {
+            paintCell(parseInt(target.dataset.index, 10));
+          }
+        });
+
+        pad.appendChild(cell);
+      }
+      window.addEventListener('pointerup', () => { isPainting = false; });
+    }
+
+    function paintCell(idx) {
+      if (idx >= 0 && idx < 36 && padState[idx] !== selectedBrush) {
+        padState[idx] = selectedBrush;
+        refreshPadVisuals();
+      }
+    }
+
+    function clearPad() {
+      padState.fill(null);
+      selectedPatternMatch = null;
+      patternMatchesList = [];
+      document.getElementById('patternSearchStatus').textContent = '';
+      document.getElementById('patternMatchChips').innerHTML = '';
+      refreshPadVisuals();
+      if (viewMode === 'color' || viewMode === 'bw') renderViewport();
+    }
+
+    function refreshPadVisuals() {
+      const cells = document.getElementById('pad6x6').children;
+      for (let i = 0; i < 36; i++) {
+        const val = padState[i];
+        const el = cells[i];
+        if (val === null) {
+          el.className = 'pad-cell wildcard';
+          el.style.backgroundColor = '';
+          el.style.color = '';
+          el.textContent = '';
+        } else if (viewMode === 'bw') {
+          el.className = 'pad-cell';
+          el.style.backgroundColor = val === 1 ? '#f8fafc' : '#0f172a';
+          el.style.color = val === 1 ? '#000' : '#fff';
+          el.textContent = val === 1 ? 'W' : 'B';
+        } else {
+          el.className = 'pad-cell';
+          el.style.backgroundColor = DIGIT_COLORS[val];
+          el.style.color = [3, 4, 5, 9].includes(val) ? '#000' : '#fff';
+          el.textContent = val;
+        }
+      }
+    }
+
+    function buildBrushPalette() {
+      const palette = document.getElementById('brushPalette');
+      palette.innerHTML = '';
+
+      const eraseBtn = document.createElement('button');
+      eraseBtn.className = 'swatch-btn';
+      eraseBtn.style.background = '#1e293b';
+      eraseBtn.style.color = '#94a3b8';
+      eraseBtn.style.width = '68px';
+      eraseBtn.textContent = 'Blank';
+      eraseBtn.onclick = () => selectBrush(null, eraseBtn);
+      palette.appendChild(eraseBtn);
+
+      if (viewMode === 'bw') {
+        const blackBtn = document.createElement('button');
+        blackBtn.className = 'swatch-btn selected';
+        blackBtn.style.background = '#0f172a';
+        blackBtn.style.color = '#fff';
+        blackBtn.style.width = '68px';
+        blackBtn.textContent = 'Black';
+        blackBtn.onclick = () => selectBrush(0, blackBtn);
+        palette.appendChild(blackBtn);
+
+        const whiteBtn = document.createElement('button');
+        whiteBtn.className = 'swatch-btn';
+        whiteBtn.style.background = '#f8fafc';
+        whiteBtn.style.color = '#000';
+        whiteBtn.style.width = '68px';
+        whiteBtn.textContent = 'White';
+        whiteBtn.onclick = () => selectBrush(1, whiteBtn);
+        palette.appendChild(whiteBtn);
+
+        selectedBrush = 0;
+      } else {
+        DIGIT_COLORS.forEach((col, d) => {
+          const btn = document.createElement('button');
+          btn.className = 'swatch-btn' + (d === 1 ? ' selected' : '');
+          btn.style.background = col;
+          btn.style.color = [3, 4, 5, 9].includes(d) ? '#000' : '#fff';
+          btn.textContent = d;
+          btn.onclick = () => selectBrush(d, btn);
+          palette.appendChild(btn);
+        });
+        selectedBrush = 1;
+      }
+    }
+
+    function selectBrush(val, btnEl) {
+      selectedBrush = val;
+      document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('selected'));
+      btnEl.classList.add('selected');
+    }
+
+    async function scan6x6Pattern() {
+      const status = document.getElementById('patternSearchStatus');
+      const chips = document.getElementById('patternMatchChips');
+      status.textContent = 'Scanning pixel map...';
+
+      const res = await fetch('/api/search-pattern', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          grid: padState,
+          mode: viewMode,
+          cols: gridCols
+        })
+      });
+      const data = await res.json();
+
+      if (data.error) {
+        status.textContent = data.error;
+        return;
+      }
+
+      patternMatchesList = data.matches || [];
+
+      if (data.totalMatches === 0) {
+        selectedPatternMatch = null;
+        status.textContent = data.message || 'No matching 6×6 pattern found. Try fewer painted cells or fewer columns.';
+        chips.innerHTML = '';
+        renderViewport();
+        return;
+      }
+
+      status.textContent = `Found ${data.totalMatches}${data.capped ? '+' : ''} match(es) (outlined in yellow):`;
+      chips.innerHTML = patternMatchesList
+        .map((m, i) => `<span class="chip${i === 0 ? ' active-chip' : ''}" id="pchip-${m.row}-${m.col}" onclick="jumpToPixelMatch(${m.row}, ${m.col})">R${m.row + 1}, C${m.col + 1}</span>`)
+        .join('');
+
+      jumpToPixelMatch(patternMatchesList[0].row, patternMatchesList[0].col);
+    }
+
+    function jumpToPixelMatch(row, col) {
+      selectedPatternMatch = { row, col };
+      document.querySelectorAll('#patternMatchChips .chip').forEach(el => el.classList.remove('active-chip'));
+      const activeChip = document.getElementById(`pchip-${row}-${col}`);
+      if (activeChip) activeChip.classList.add('active-chip');
+
+      const wrapper = document.getElementById('viewportWrapper');
+      wrapper.scrollTop = Math.max(0, (row - 4) * pixelScale);
+      wrapper.scrollLeft = Math.max(0, (col - 2) * pixelScale);
+      renderViewport();
+    }
+
+    // --- Page Presence Handoff: Local when on page, Server when leaving ---
+    function handlePresenceChange() {
+      if (!isRunning) return;
+      if (isUserPresentOnPage()) {
+        switchComputeMode('client');
+      } else {
+        switchComputeMode('server');
+      }
+    }
+
+    document.addEventListener('visibilitychange', handlePresenceChange);
+    window.addEventListener('focus', handlePresenceChange);
+    window.addEventListener('blur', handlePresenceChange);
+    window.addEventListener('pagehide', () => {
+      if (isRunning && activeComputeMode === 'client') {
+        stopLocalWebWorker();
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/mode', new Blob([JSON.stringify({ mode: 'server' })], { type: 'application/json' }));
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      drawSpeedGraph();
+      if (totalDigits > 0 && document.getElementById('workspace').classList.contains('visible')) {
+        updateScrollSpacer();
+        renderActiveView();
+      }
+    });
+
+    // Boot
+    initPad();
+    drawSpeedGraph();
+    fetchStatus().then(() => {
+      if (isRunning) {
+        pollTimer = setInterval(fetchStatus, 600);
+        if (isUserPresentOnPage()) {
+          switchComputeMode('client');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
