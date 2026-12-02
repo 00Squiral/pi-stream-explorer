@@ -517,7 +517,7 @@
           <label for="targetDigitsInput" style="font-size:0.82rem; color:var(--muted); font-weight:600;">
             🎯 Finishing Digits Count:
           </label>
-          <input type="number" id="targetDigitsInput" min="100" max="5000000" step="1000" value="100000" oninput="syncPresetHighlight()" />
+          <input type="number" id="targetDigitsInput" min="100" max="30000000" step="1000" value="100000" oninput="syncPresetHighlight()" />
           <div class="preset-chips">
             <button type="button" class="preset-btn" data-val="10000" onclick="setTargetPreset(10000)">10K</button>
             <button type="button" class="preset-btn" data-val="50000" onclick="setTargetPreset(50000)">50K</button>
@@ -1189,7 +1189,7 @@
 
     async function startCalc() {
       const rawTarget = parseInt(document.getElementById('targetDigitsInput').value, 10);
-      targetDigits = Math.max(10, Math.min(5000000, isNaN(rawTarget) ? 100000 : rawTarget));
+      targetDigits = Math.max(10, Math.min(30000000, isNaN(rawTarget) ? 100000 : rawTarget));
       document.getElementById('targetDigitsInput').value = targetDigits;
       syncPresetHighlight();
 
