@@ -8,7 +8,7 @@ app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const sessions = new Map();
-const MAX_DIGITS_PER_IP = 5_000_000;
+const MAX_DIGITS_PER_IP = 30_000_000;
 
 function getClientIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
